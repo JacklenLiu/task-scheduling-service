@@ -31,13 +31,13 @@ public class TaskRepository {
 
     public int insert(String taskId, Instant executeAt, JsonNode payload) {
         String sql = """
-            INSERT INTO scheduled_task (
-                task_id,
-                execute_at,
-                payload,
-                next_attempt_at
-            ) VALUES (?, ?, ?, ?)
-            """;
+                INSERT INTO scheduled_task (
+                    task_id,
+                    execute_at,
+                    payload,
+                    next_attempt_at
+                ) VALUES (?, ?, ?, ?)
+                """;
 
         LocalDateTime executeTime =
                 LocalDateTime.ofInstant(executeAt, ZoneOffset.UTC);
@@ -50,6 +50,7 @@ public class TaskRepository {
                 executeTime
         );
     }
+
     // Find a task by its unique task ID.
     public Optional<ScheduledTask> findByTaskId(String taskId) {
         String sql = """
@@ -130,17 +131,24 @@ public class TaskRepository {
         return jdbcTemplate.query(sql, this::mapRow, limit);
     }
 
-    // Claim a task and set its lease expiration time.
-    public int claimTask(Long id, String claimToken, int leaseSeconds) {
+    // Claim a task and count retry attempts.
+    public int claimTask(Long id, String claimToken,
+                         int leaseSeconds, int maxRetries) {
+
         String sql = """
                 UPDATE scheduled_task
-                SET status = 'PROCESSING',
+                SET retry_count = retry_count +
+                        CASE WHEN status = 'PROCESSING' THEN 1 ELSE 0 END,
+                    status = 'PROCESSING',
                     claim_token = ?,
                     next_attempt_at = TIMESTAMPADD(
                         SECOND, ?, UTC_TIMESTAMP(3)
                     )
                 WHERE id = ?
-                  AND status IN ('PENDING', 'PROCESSING')
+                  AND (
+                      status = 'PENDING'
+                      OR (status = 'PROCESSING' AND retry_count < ?)
+                  )
                   AND execute_at <= UTC_TIMESTAMP(3)
                   AND next_attempt_at <= UTC_TIMESTAMP(3)
                 """;
@@ -149,9 +157,11 @@ public class TaskRepository {
                 sql,
                 claimToken,
                 leaseSeconds,
-                id
+                id,
+                maxRetries
         );
     }
+
 
     // Mark a task as triggered after successful MQ dispatch.
     public int markTriggered(Long id, String claimToken) {
@@ -167,14 +177,27 @@ public class TaskRepository {
         return jdbcTemplate.update(sql, id, claimToken);
     }
 
-    // Schedule the next retry without reopening cancellation.
-    public int scheduleRetry(Long id, String claimToken, int delaySeconds) {
+    // Schedule a retry or mark the task as failed.
+    public int handleSendFailure(Long id, String claimToken,
+                                 int maxRetries) {
+
         String sql = """
                 UPDATE scheduled_task
-                SET retry_count = retry_count + 1,
+                SET status = CASE
+                        WHEN retry_count >= ? THEN 'FAILED'
+                        ELSE 'PROCESSING'
+                    END,
                     claim_token = NULL,
                     next_attempt_at = TIMESTAMPADD(
-                        SECOND, ?, UTC_TIMESTAMP(3)
+                        SECOND,
+                        CASE retry_count
+                            WHEN 0 THEN 5
+                            WHEN 1 THEN 10
+                            WHEN 2 THEN 20
+                            WHEN 3 THEN 40
+                            ELSE 60
+                        END,
+                        UTC_TIMESTAMP(3)
                     )
                 WHERE id = ?
                   AND status = 'PROCESSING'
@@ -183,11 +206,29 @@ public class TaskRepository {
 
         return jdbcTemplate.update(
                 sql,
-                delaySeconds,
+                maxRetries,
                 id,
                 claimToken
         );
     }
+
+
+    // Mark an expired task as failed when retries are exhausted.
+    public int markExpiredTaskFailed(Long id, int maxRetries) {
+
+        String sql = """
+                UPDATE scheduled_task
+                SET status = 'FAILED',
+                    claim_token = NULL
+                WHERE id = ?
+                  AND status = 'PROCESSING'
+                  AND retry_count >= ?
+                  AND next_attempt_at <= UTC_TIMESTAMP(3)
+                """;
+
+        return jdbcTemplate.update(sql, id, maxRetries);
+    }
+
 
     // Map a database row to a ScheduledTask record.
     private ScheduledTask mapRow(ResultSet rs, int rowNum)

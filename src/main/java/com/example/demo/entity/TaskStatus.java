@@ -8,7 +8,8 @@ public enum TaskStatus {
     PENDING,
     PROCESSING,
     TRIGGERED,
-    CANCELLED;
+    CANCELLED,
+    FAILED;
 
     @JsonValue
     public String value() {

@@ -3,7 +3,7 @@ spring:
     name: demo
 
 # define mysql properties here
-datasource:
+  datasource:
     url: jdbc:mysql://localhost:3306/taskdb?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
     username: taskuser
     password: taskpass

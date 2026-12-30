@@ -18,7 +18,7 @@ public class TaskDispatcher {
 
     private static final int BATCH_SIZE = 20;
     private static final int LEASE_SECONDS = 60;
-    private static final int RETRY_SECONDS = 5;
+    private static final int MAX_RETRIES = 10;
 
     private final TaskRepository repository;
     private final TaskProducer producer;
@@ -51,11 +51,23 @@ public class TaskDispatcher {
     private void dispatch(ScheduledTask task)
             throws InterruptedException {
 
-        String token = UUID.randomUUID().toString();
+        // Handle an expired final retry.
+        if (task.retryCount() >= MAX_RETRIES) {
+            if (repository.markExpiredTaskFailed(
+                    task.id(), MAX_RETRIES) == 1) {
 
-        if (repository.claimTask(task.id(), token, LEASE_SECONDS) == 0) {
+                log.error("Retry limit reached for task {}", task.taskId());
+            }
             return;
         }
+
+        String token = UUID.randomUUID().toString();
+
+        if (repository.claimTask(
+                task.id(), token, LEASE_SECONDS, MAX_RETRIES) == 0) {
+            return;
+        }
+
 
         String messageId;
 
@@ -66,17 +78,19 @@ public class TaskDispatcher {
             throw e;
 
         } catch (Exception e) {
+
             log.warn("Send failed for task {}", task.taskId(), e);
 
-            if (repository.scheduleRetry(
-                    task.id(), token, RETRY_SECONDS) == 0) {
+            if (repository.handleSendFailure(
+                    task.id(), token, MAX_RETRIES) == 0) {
 
-                log.warn("Lost claim before retry for task {}",
+                log.warn("Lost claim after send failure for task {}",
                         task.taskId());
             }
 
             return;
         }
+
 
         if (repository.markTriggered(task.id(), token) == 0) {
 

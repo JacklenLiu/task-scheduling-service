@@ -58,7 +58,8 @@ public class TaskCache {
     public void put(TaskResponse task) {
 
         if (task.status() != TaskStatus.TRIGGERED
-                && task.status() != TaskStatus.CANCELLED) {
+                && task.status() != TaskStatus.CANCELLED
+                && task.status() != TaskStatus.FAILED) {
             return;
         }
 
