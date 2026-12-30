@@ -1,0 +1,228 @@
+{
+  "info": {
+    "name": "02 · Task dispatch (real MQ)",
+    "description": "Run as a collection. Creates one task and publishes a real message. Polls for up to 45 seconds. Requires a running scheduler and RocketMQ.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Dispatch and verify status",
+      "item": [
+        {
+          "name": "Schedule a task 5 seconds ahead",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{runId}}\",\n  \"executeAt\": \"{{due}}\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 5000).toISOString());",
+                  "v.set(\"deadline\",Date.now()+45000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"runId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"pending\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"due\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Wait for triggered",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "setTimeout(() => {}, 1000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "",
+                  "if ([\"pending\",\"processing\"].includes(resultBody.status) && Date.now()<Number(v.get(\"deadline\"))) {",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"runId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"triggered\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"due\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});",
+                  "  pm.test(\"Not triggered early\",()=>pm.expect(Date.now()).to.be.at.least(Date.parse(v.get(\"due\"))));",
+                  "  if (resultBody.status !== \"triggered\") pm.execution.setNextRequest(null);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cannot cancel a triggered task",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(409);",
+                  "  pm.expect(resultBody.code).to.eql(\"CONFLICT\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Task remains triggered",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"runId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"triggered\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"due\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

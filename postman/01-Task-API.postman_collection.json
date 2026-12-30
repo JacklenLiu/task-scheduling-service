@@ -1,0 +1,1777 @@
+{
+  "info": {
+    "name": "01 · Task API",
+    "description": "Run all folders in order. Uses unique IDs. Two future tasks are cancelled at the end of the lifecycle folder. Run against a local test database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 · Create, list and cancel",
+      "item": [
+        {
+          "name": "Create task A",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{runId}}\",\n  \"executeAt\": \"{{due}}\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());",
+                  "v.set(\"secondId\", v.get(\"runId\").padEnd(128,\"b\"));",
+                  "v.set(\"later\", new Date(Date.now()+660000).toISOString());",
+                  "v.set(\"scanPage\",0); v.unset(\"seenA\"); v.unset(\"seenB\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"runId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"pending\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"due\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create B with 128-character ID",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{secondId}}\",\n  \"executeAt\": \"{{later}}\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"secondId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"pending\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"later\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject duplicate ID",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{runId}}\",\n  \"executeAt\": \"{{due}}\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(409);",
+                  "  pm.expect(resultBody.code).to.eql(\"CONFLICT\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get A",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"runId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"pending\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"due\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Default page",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?status=pending",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Page metadata, future pending tasks and ordering\", () => {",
+                  "  pm.expect(resultBody.page).to.eql(0);",
+                  "  pm.expect(resultBody.size).to.eql(20);",
+                  "  pm.expect(resultBody.total).to.be.at.least(0);",
+                  "  pm.expect(resultBody.items).to.have.lengthOf(Math.min(resultBody.size, Math.max(0, resultBody.total-resultBody.page*resultBody.size)));",
+                  "  let prev = 0;",
+                  "  for (const task of resultBody.items) {",
+                  "    pm.expect(task.status).to.eql(\"pending\");",
+                  "    const t = Date.parse(task.executeAt);",
+                  "    pm.expect(t).to.be.above(Date.now()-2000);",
+                  "    pm.expect(t).to.be.at.least(prev);",
+                  "    prev = t;",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Second page with size 1",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?status=pending&page=1&size=1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "size",
+                  "value": "1"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Page metadata, future pending tasks and ordering\", () => {",
+                  "  pm.expect(resultBody.page).to.eql(1);",
+                  "  pm.expect(resultBody.size).to.eql(1);",
+                  "  pm.expect(resultBody.total).to.be.at.least(0);",
+                  "  pm.expect(resultBody.items).to.have.lengthOf(Math.min(resultBody.size, Math.max(0, resultBody.total-resultBody.page*resultBody.size)));",
+                  "  let prev = 0;",
+                  "  for (const task of resultBody.items) {",
+                  "    pm.expect(task.status).to.eql(\"pending\");",
+                  "    const t = Date.parse(task.executeAt);",
+                  "    pm.expect(t).to.be.above(Date.now()-2000);",
+                  "    pm.expect(t).to.be.at.least(prev);",
+                  "    prev = t;",
+                  "  }",
+                  "});",
+                  "pm.test(\"At least two pending tasks\",()=>pm.expect(resultBody.total).to.be.at.least(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find A and B",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?status=pending&page={{scanPage}}&size=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                },
+                {
+                  "key": "page",
+                  "value": "{{scanPage}}"
+                },
+                {
+                  "key": "size",
+                  "value": "100"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Page metadata, future pending tasks and ordering\", () => {",
+                  "  pm.expect(resultBody.page).to.eql(Number(v.get(\"scanPage\")));",
+                  "  pm.expect(resultBody.size).to.eql(100);",
+                  "  pm.expect(resultBody.total).to.be.at.least(0);",
+                  "  pm.expect(resultBody.items).to.have.lengthOf(Math.min(resultBody.size, Math.max(0, resultBody.total-resultBody.page*resultBody.size)));",
+                  "  let prev = 0;",
+                  "  for (const task of resultBody.items) {",
+                  "    pm.expect(task.status).to.eql(\"pending\");",
+                  "    const t = Date.parse(task.executeAt);",
+                  "    pm.expect(t).to.be.above(Date.now()-2000);",
+                  "    pm.expect(t).to.be.at.least(prev);",
+                  "    prev = t;",
+                  "  }",
+                  "});",
+                  "",
+                  "const ids = resultBody.items.map(t=>t.taskId);",
+                  "const foundA = v.get(\"seenA\") === \"yes\" || ids.includes(v.get(\"runId\"));",
+                  "const foundB = v.get(\"seenB\") === \"yes\" || ids.includes(v.get(\"secondId\"));",
+                  "if ((resultBody.page+1)*100 < resultBody.total && resultBody.page<99) {",
+                  "  v.set(\"seenA\",foundA?\"yes\":\"no\");",
+                  "  v.set(\"seenB\",foundB?\"yes\":\"no\");",
+                  "  v.set(\"scanPage\",resultBody.page+1);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.test(\"Expected tasks in pending list\",()=>{",
+                  "    pm.expect(resultBody.total,\"Scan limit\").to.be.at.most(10000);",
+                  "    pm.expect(foundA).to.eql(true);",
+                  "    pm.expect(foundB).to.eql(true);",
+                  "  });",
+                  "  v.set(\"scanPage\",0);",
+                  "  v.unset(\"seenA\"); v.unset(\"seenB\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel A",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"runId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"cancelled\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"due\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel A again",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"runId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"cancelled\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"due\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read cancelled A",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"runId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"cancelled\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"due\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read A again",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"runId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"cancelled\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"due\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "A excluded, B still pending",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?status=pending&page={{scanPage}}&size=100",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                },
+                {
+                  "key": "page",
+                  "value": "{{scanPage}}"
+                },
+                {
+                  "key": "size",
+                  "value": "100"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Page metadata, future pending tasks and ordering\", () => {",
+                  "  pm.expect(resultBody.page).to.eql(Number(v.get(\"scanPage\")));",
+                  "  pm.expect(resultBody.size).to.eql(100);",
+                  "  pm.expect(resultBody.total).to.be.at.least(0);",
+                  "  pm.expect(resultBody.items).to.have.lengthOf(Math.min(resultBody.size, Math.max(0, resultBody.total-resultBody.page*resultBody.size)));",
+                  "  let prev = 0;",
+                  "  for (const task of resultBody.items) {",
+                  "    pm.expect(task.status).to.eql(\"pending\");",
+                  "    const t = Date.parse(task.executeAt);",
+                  "    pm.expect(t).to.be.above(Date.now()-2000);",
+                  "    pm.expect(t).to.be.at.least(prev);",
+                  "    prev = t;",
+                  "  }",
+                  "});",
+                  "",
+                  "const ids = resultBody.items.map(t=>t.taskId);",
+                  "const foundA = v.get(\"seenA\") === \"yes\" || ids.includes(v.get(\"runId\"));",
+                  "const foundB = v.get(\"seenB\") === \"yes\" || ids.includes(v.get(\"secondId\"));",
+                  "if ((resultBody.page+1)*100 < resultBody.total && resultBody.page<99) {",
+                  "  v.set(\"seenA\",foundA?\"yes\":\"no\");",
+                  "  v.set(\"seenB\",foundB?\"yes\":\"no\");",
+                  "  v.set(\"scanPage\",resultBody.page+1);",
+                  "  pm.execution.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.test(\"Expected tasks in pending list\",()=>{",
+                  "    pm.expect(resultBody.total,\"Scan limit\").to.be.at.most(10000);",
+                  "    pm.expect(foundA).to.eql(false);",
+                  "    pm.expect(foundB).to.eql(true);",
+                  "  });",
+                  "  v.set(\"scanPage\",0);",
+                  "  v.unset(\"seenA\"); v.unset(\"seenB\");",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel B",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{secondId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{secondId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Task ID, status, execution time and payload\", () => {",
+                  "  pm.expect(resultBody.taskId).to.eql(v.get(\"secondId\"));",
+                  "  pm.expect(resultBody.status).to.eql(\"cancelled\");",
+                  "  pm.expect(Date.parse(resultBody.executeAt)).to.eql(Date.parse(v.get(\"later\")));",
+                  "  pm.expect(resultBody.payload).to.deep.eql({\"type\": \"postman-test\", \"message\": \"排程測試\", \"meta\": {\"values\": [1, true]}});",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 · Request validation",
+      "item": [
+        {
+          "name": "Missing task ID",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"executeAt\": \"{{due}}\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Blank task ID",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"  \",\n  \"executeAt\": \"{{due}}\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid task ID",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"bad id!\",\n  \"executeAt\": \"{{due}}\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "129-character ID",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n  \"executeAt\": \"{{due}}\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Past timestamp",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{runId}}\",\n  \"executeAt\": \"2000-01-01T00:00:00Z\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed timestamp",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{runId}}\",\n  \"executeAt\": \"tomorrow\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing timestamp",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{runId}}\",\n  \"payload\": {\n    \"type\": \"postman-test\",\n    \"message\": \"排程測試\",\n    \"meta\": {\n      \"values\": [\n        1,\n        true\n      ]\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Null payload",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{runId}}\",\n  \"executeAt\": \"{{due}}\",\n  \"payload\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing payload",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taskId\": \"{{runId}}\",\n  \"executeAt\": \"{{due}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed JSON",
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/tasks",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"taskId\":",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?page=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "0"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unsupported status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?status=triggered",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "triggered"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Negative page",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?status=pending&page=-1",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                },
+                {
+                  "key": "page",
+                  "value": "-1"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Non-numeric page",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?status=pending&page=abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                },
+                {
+                  "key": "page",
+                  "value": "abc"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Zero size",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?status=pending&size=0",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                },
+                {
+                  "key": "size",
+                  "value": "0"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Size above 100",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks?status=pending&size=101",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "pending"
+                },
+                {
+                  "key": "size",
+                  "value": "101"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(400);",
+                  "  pm.expect(resultBody.code).to.eql(\"BAD_REQUEST\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET unknown task",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(404);",
+                  "  pm.expect(resultBody.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "DELETE unknown task",
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/tasks/{{runId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "tasks",
+                "{{runId}}"
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ]
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = pm.collectionVariables;",
+                  "v.set(\"runId\", \"pm-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "v.set(\"due\", new Date(Date.now() + 600000).toISOString());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"JSON response\", () => pm.response.to.be.json);",
+                  "const resultBody = pm.response.json();",
+                  "const v = pm.collectionVariables;",
+                  "pm.test(\"Error response\", () => {",
+                  "  pm.expect(resultBody.status).to.eql(404);",
+                  "  pm.expect(resultBody.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(resultBody.message).to.be.a(\"string\").and.not.empty;",
+                  "  pm.expect(resultBody).not.to.have.property(\"trace\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
